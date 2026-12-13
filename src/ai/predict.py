@@ -2,7 +2,7 @@
 
     # Jeu de test commun (même liste d'images que l'approche classique)
     python -m src.ai.predict --manifest evaluation/test_manifest.csv --data-root data \
-        --weights models/yolov8_smartcoin_best.pt --out results/ai/test
+        --out results/ai/test
 
     # Dossier quelconque
     python -m src.ai.predict --input data/yolo/images/val --out results/ai/val
@@ -33,9 +33,14 @@ def load_model(weights: str | Path):
 
 
 def predict_image(model, image, conf: float = 0.25, imgsz: int = 1024,
-                  nms_iou: float = 0.45) -> pd.DataFrame:
-    """`image` : chemin ou tableau BGR. Retourne les détections (sans la colonne image_id)."""
-    res = model.predict(source=image, conf=conf, imgsz=imgsz, iou=nms_iou, verbose=False)[0]
+                  nms_iou: float = 0.7, agnostic_nms: bool = True) -> pd.DataFrame:
+    """`image` : chemin ou tableau BGR. Retourne les détections (sans la colonne image_id).
+
+    agnostic_nms=True : une même pièce ne peut pas être comptée deux fois avec deux valeurs
+    différentes (par défaut, la NMS de YOLO ne supprime les doublons qu'au sein d'une même classe).
+    """
+    res = model.predict(source=image, conf=conf, imgsz=imgsz, iou=nms_iou,
+                        agnostic_nms=agnostic_nms, verbose=False)[0]
     boxes = res.boxes
     rows = []
     for xyxy, c, k in zip(boxes.xyxy.cpu().numpy(), boxes.conf.cpu().numpy(),
@@ -48,7 +53,7 @@ def predict_image(model, image, conf: float = 0.25, imgsz: int = 1024,
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--weights", default="models/yolov8_smartcoin_best.pt")
+    ap.add_argument("--weights", default="models/yolov8n_aug_best.pt")
     ap.add_argument("--manifest")
     ap.add_argument("--data-root", default="data")
     ap.add_argument("--input")
@@ -56,6 +61,8 @@ def main() -> None:
     ap.add_argument("--conf", type=float, default=0.25)
     ap.add_argument("--imgsz", type=int, default=1024)
     ap.add_argument("--nms-iou", type=float, default=0.7)
+    ap.add_argument("--class-aware-nms", action="store_true",
+                    help="NMS par classe (comportement YOLO par défaut) au lieu de la NMS globale")
     ap.add_argument("--no-images", action="store_true", help="ne pas écrire les images annotées")
     a = ap.parse_args()
 
@@ -71,14 +78,14 @@ def main() -> None:
         sys.exit(f"Images introuvables (ex. {missing[0]}).")
 
     model = load_model(a.weights)
-    predict_image(model, str(paths[0]), a.conf, a.imgsz, a.nms_iou)  # échauffement (non chronométré)
+    predict_image(model, str(paths[0]), a.conf, a.imgsz, a.nms_iou, not a.class_aware_nms)  # échauffement (non chronométré)
 
     out = Path(a.out)
     (out / "annotated").mkdir(parents=True, exist_ok=True)
     all_det, timings = [], []
     for p in paths:
         t0 = time.perf_counter()
-        det = predict_image(model, str(p), a.conf, a.imgsz, a.nms_iou)
+        det = predict_image(model, str(p), a.conf, a.imgsz, a.nms_iou, not a.class_aware_nms)
         timings.append({"image_id": image_key(p), "time_ms": (time.perf_counter() - t0) * 1000})
         det.insert(0, "image_id", image_key(p))
         all_det.append(det)

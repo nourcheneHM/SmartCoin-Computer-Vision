@@ -1,11 +1,11 @@
 """Entraînement (fine-tuning) de YOLOv8 sur les pièces tunisiennes.
 
-    python -m src.ai.train --data configs/yolo_data.yaml --config configs/yolo_train.yaml
+    python -m src.ai.train --data configs/yolo_data.yaml --config configs/yolo_train.yaml --data-root data/yolo_aug
 
 Sur Kaggle / Colab (le jeu YOLO est ailleurs que sur le PC) :
-    python -m src.ai.train --data-root /kaggle/working/yolo
+    python -m src.ai.train --data-root /kaggle/working/yolo_aug
 
-Le meilleur modèle (selon la validation) est copié dans models/yolov8_smartcoin_best.pt.
+Le meilleur modèle (selon la validation) est copié dans models/yolov8n_aug_best.pt.
 Le jeu de test n'est JAMAIS utilisé ici.
 """
 from __future__ import annotations
@@ -23,14 +23,14 @@ def main() -> None:
     ap.add_argument("--config", default="configs/yolo_train.yaml", help="hyperparamètres")
     ap.add_argument("--data-root", help="remplace `path:` du yaml de données")
     ap.add_argument("--project", default="runs/smartcoin")
-    ap.add_argument("--name", default="yolov8_coins")
-    ap.add_argument("--export", default="models/yolov8_smartcoin_best.pt")
+    ap.add_argument("--name", default="yolov8n_aug")
+    ap.add_argument("--export", default="models/yolov8n_aug_best.pt")
     a = ap.parse_args()
 
     from ultralytics import YOLO  # import tardif : le reste du projet n'en dépend pas
 
     cfg = yaml.safe_load(Path(a.config).read_text(encoding="utf-8"))
-    base_model = cfg.pop("model", "yolov8s.pt")
+    base_model = cfg.pop("model", "yolov8n.pt")
 
     data = a.data
     if a.data_root:
