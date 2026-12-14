@@ -93,7 +93,8 @@ def main() -> None:
 
     pd.DataFrame({"image_id": list(split), "split": list(split.values())}).to_csv(
         out / "split.csv", index=False)
-    cfg = {"path": str(out.resolve()), "train": "images/train", "val": "images/val",
+    # chemin tel que donné (relatif à la racine du dépôt) : pas de chemin local dans le yaml versionné
+    cfg = {"path": out.as_posix(), "train": "images/train", "val": "images/val",
            "names": dict(enumerate(CLASS_NAMES))}
     Path(a.yaml).parent.mkdir(parents=True, exist_ok=True)
     Path(a.yaml).write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))

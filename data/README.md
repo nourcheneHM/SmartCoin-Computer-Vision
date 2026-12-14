@@ -18,9 +18,9 @@ dimensions, métal) :
 - **Vie privée :** les photos originales de smartphone contiennent des **métadonnées EXIF**
   (modèle du téléphone, date, souvent **coordonnées GPS**). Elles ne doivent pas être publiées.
 
-Seul ce fichier est suivi par Git dans `data/` (voir `.gitignore`). Les petits fichiers
-nécessaires à la reproductibilité (liste des images de test, comptages de référence) sont
-versionnés dans [`../evaluation/`](../evaluation/).
+Dans `data/`, seuls ce fichier et les **annotations CSV** (`data/annotations/`, petits fichiers
+sans image) sont suivis par Git (voir `.gitignore`). La liste des images de test, les comptages
+de référence et la vérité terrain sont versionnés dans [`../evaluation/`](../evaluation/).
 
 ## 3. Caractéristiques du dataset (vérifiées par `python -m src.data.inspect_dataset`)
 
@@ -33,7 +33,7 @@ versionnés dans [`../evaluation/`](../evaluation/).
 | Métadonnées EXIF | Absentes (aucun modèle d'appareil, aucune date, aucune coordonnée GPS) |
 | Doublons | 2 doublons exacts détectés (hash MD5) dans `20_millimes` et supprimés |
 | Fonds | Tissu blanc, papier blanc, papier orange, tissu jaune |
-| Annotations (boîtes englobantes) | **Pas encore réalisées** — prévues avec Label Studio avant le jalon 4 |
+| Annotations (boîtes englobantes) | **Réalisées** : 312 images d'entraînement / validation et les 30 images de test (voir §5) |
 
 ### Photos initiales (`raw/group/`) — une pièce par photo, classées par dossier
 
@@ -73,6 +73,9 @@ l'approche classique **sur le développement**, sans toucher au jeu de test.
 ```text
 data/
 ├── README.md                  # (versionné)
+├── annotations/               # boîtes englobantes en CSV (versionnées)
+├── yolo/                      # jeu YOLO généré (images réduites + labels, train/val)
+├── yolo_aug/                  # jeu YOLO augmenté (généré)
 └── raw/                       # photos originales, jamais modifiées
     ├── group/<classe>/        # photos initiales, une pièce par photo
     ├── group/multiple_coins/
@@ -86,13 +89,38 @@ Les noms de fichiers (identifiants uniques générés par le téléphone) sont c
 quels : ils sont uniques sur l'ensemble du dataset, ce qui permet de relier images,
 annotations et résultats sans ambiguïté.
 
-## 5. Découpage des données
+## 5. Annotations
+
+Une ligne par pièce : `image_id, file_name, coin_id, x_min, y_min, x_max, y_max, class_name, occluded`
+(coordonnées en pixels de l'image originale).
+
+| Fichier (`data/annotations/`) | Images | Pièces | Méthode |
+|---|---:|---:|---|
+| `annotations_auto_single.csv` | 249 | 249 | Photos à une pièce : boîte issue de la détection classique, classe donnée par le dossier, contrôle visuel sur planches (`src/data/auto_label_single.py`) |
+| `annotations_train_multi.csv` | 63 | 417 | Photos multi-pièces d'entraînement : pré-annotation, puis correction des boîtes et des classes dans Label Studio |
+| `annotations_test.csv` | 30 | 224 | Jeu de test : **annotation manuelle sans pré-annotation**, pour ne favoriser aucune approche |
+
+Chaque export Label Studio est converti par `src/data/labelstudio_to_csv.py`, qui compare,
+image par image, le nombre de pièces annotées par classe aux comptages notés à la prise de vue
+(`contenu_*.csv`). Sur le jeu de test, ce contrôle a révélé des erreurs de prise de notes dans
+6 images (pièces oubliées ou mal notées) : après vérification sur les photos,
+`evaluation/test_counts.csv` a été corrigé et le jeu de test compte **224 pièces** (et non 220).
+
+Label Studio s'installe dans un environnement séparé (dépendances lourdes) :
+`python -m venv .venv-ls`, puis `pip install label-studio`. Configuration de l'interface
+d'annotation : [`configs/label_studio_config.xml`](../configs/label_studio_config.xml).
+
+## 6. Découpage des données
 
 | Ensemble | Images | Utilisation |
 |---|---|---|
-| **Test commun** | 30 (`raw/new/test/`, 220 pièces) | Évaluation finale des deux approches uniquement (jalon 5) |
-| Développement / entraînement | 312 (`raw/group/` + `raw/new/train/`) | Réglage de l'approche classique ; entraînement de l'approche IA |
-| Validation | *à définir avant le jalon 4* | Sélection du modèle IA (extraite de l'ensemble d'entraînement) |
+| **Test commun** | 30 (`raw/new/test/`, 224 pièces) | Évaluation finale des deux approches uniquement |
+| Entraînement | 85 % de 312 (`raw/group/` + `raw/new/train/`) | Réglage de l'approche classique ; entraînement de YOLOv8 |
+| Validation | 15 % de 312, stratifié par dossier (graine 42) | Sélection du modèle YOLOv8 et du seuil de confiance |
+
+Le découpage est fait par `src/data/prepare_yolo_dataset.py` (liste dans `data/yolo/split.csv`),
+**avant** toute augmentation : aucune copie augmentée d'une image de validation ne peut se
+retrouver dans l'entraînement. Le script refuse toute image du jeu de test.
 
 Règles :
 - Le jeu de test n'est utilisé **ni pour entraîner** le modèle IA, **ni pour régler** les
@@ -100,10 +128,10 @@ Règles :
 - La liste des images de test est figée dans
   [`evaluation/test_manifest.csv`](../evaluation/test_manifest.csv) et le nombre de pièces
   par classe de chaque image dans [`evaluation/test_counts.csv`](../evaluation/test_counts.csv).
-- Pièces du test par classe : 10 mill. 15 · 20 mill. 17 · 50 mill. 36 · 100 mill. 26 ·
-  200 mill. 17 · 500 mill. 41 · 1 dinar 28 · 2 dinars 20 · 5 dinars 20 (**220 au total**).
+- Pièces du test par classe : 10 mill. 15 · 20 mill. 18 · 50 mill. 34 · 100 mill. 28 ·
+  200 mill. 20 · 500 mill. 41 · 1 dinar 28 · 2 dinars 20 · 5 dinars 20 (**224 au total**).
 
-## 6. Récupérer les données
+## 7. Récupérer les données
 
 Les photos sont stockées localement par les membres du groupe, dans `data/raw/` selon
 l'organisation ci-dessus. Elles ne sont pas publiées ; elles peuvent être transmises à

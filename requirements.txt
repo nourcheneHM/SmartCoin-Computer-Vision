@@ -1,9 +1,9 @@
 # =============================================================
-# SmartCoin — dépendances Python (première version)
+# SmartCoin — dépendances Python
 # Version de Python retenue : 3.12
 #
-# Les bornes de version sont indicatives. Une fois l'environnement installé
-# et testé, les versions exactes seront figées (pip freeze) pour la reproductibilité.
+# Bornes minimales. Versions exactes de l'environnement testé : requirements-lock.txt.
+# Label Studio (annotation) s'installe dans un environnement séparé : voir data/README.md.
 # =============================================================
 
 # --- Traitement d'image et calcul (approche classique) ---

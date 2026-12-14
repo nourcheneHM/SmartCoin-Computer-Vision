@@ -296,7 +296,7 @@ with st.sidebar:
     )
     if mode != MODE_CLASSIC and not (ROOT / weights).exists():
         st.error(
-            f"Poids introuvables : {weights}. Entraîner le modèle (guide, étape L6) "
+            f"Poids introuvables : {weights}. Entraîner le modèle (voir models/README.md) "
             "ou choisir la méthode classique."
         )
 

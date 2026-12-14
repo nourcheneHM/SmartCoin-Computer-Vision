@@ -1,4 +1,4 @@
-"""Adaptateur autour de l'approche classique de Nourchene (sans la modifier).
+"""Adaptateur autour de l'approche classique (sans la modifier).
 
 Il lance `python -m src.classical.pipeline --input <dossier>` puis convertit le
 predictions.csv produit au FORMAT STANDARD utilisé par tout le reste du projet :
@@ -7,7 +7,7 @@ predictions.csv produit au FORMAT STANDARD utilisé par tout le reste du projet 
 
 Usages (depuis la racine du dépôt) :
 
-    # 1. Vérifier que la conversion comprend le CSV existant de Nourchene
+    # 1. Vérifier la conversion d'un predictions.csv existant de l'approche classique
     python -m src.evaluation.classical_runner --from-csv results/classical/dev/predictions.csv
 
     # 2. Lancer l'approche classique sur le jeu de test commun (même liste que l'IA)
@@ -18,7 +18,7 @@ Usages (depuis la racine du dépôt) :
     python -m src.evaluation.classical_runner --input data/raw/new/train/L2 --out results/classical/L2
 
 SI LA CONVERSION ÉCHOUE : adapter le dictionnaire ALIASES ci-dessous (noms de colonnes du
-predictions.csv de Nourchene). C'est le seul point de couplage avec son code.
+predictions.csv de l'approche classique). C'est le seul point de couplage avec ce code.
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 STD_COLS = ["image_id", "x_min", "y_min", "x_max", "y_max", "class_name", "score"]
 
-# Noms de colonnes acceptés (en minuscules). Adapter ici si le CSV de Nourchene diffère.
+# Noms de colonnes acceptés (en minuscules). Adapter ici si le CSV de l'approche classique change.
 ALIASES = {
     "image_id": ["image_id", "image", "image_name", "file_name", "filename", "file", "path",
                  "image_path", "img"],
@@ -61,7 +61,7 @@ def _pick(cols: dict, key: str):
 
 
 def standardize(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Convertit le CSV de Nourchene au format standard. Retourne (df, correspondance)."""
+    """Convertit le CSV de l'approche classique au format standard. Retourne (df, correspondance)."""
     cols = {str(c).strip().lower(): c for c in raw.columns}
     m = {k: _pick(cols, k) for k in ALIASES}
     if m["image_id"] is None or m["class_name"] is None:
@@ -89,7 +89,7 @@ def standardize(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 
 def _run_pipeline(input_dir: Path) -> tuple[Path, float]:
-    """Lance le pipeline de Nourchene ; retourne (predictions.csv produit, durée en s)."""
+    """Lance le pipeline classique ; retourne (predictions.csv produit, durée en s)."""
     start = time.time()
     cmd = [sys.executable, "-m", "src.classical.pipeline", "--input", str(input_dir)]
     res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,

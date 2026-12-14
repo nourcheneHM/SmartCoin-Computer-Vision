@@ -1,8 +1,7 @@
 """Classes SmartCoin : noms canoniques, normalisation des étiquettes, comptage et montant.
 
 Module PARTAGÉ par l'approche IA, la comparaison et l'interface Streamlit.
-Il est autonome : il ne modifie pas et ne dépend pas de src/common/coin_classes.py
-(fichier de Nourchene).
+Il est autonome : il ne dépend pas de src/common/coin_classes.py (approche classique).
 """
 from __future__ import annotations
 

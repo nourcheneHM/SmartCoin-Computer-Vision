@@ -1,13 +1,12 @@
 # Références — SmartCoin
 
 Toute ressource externe utilisée (dataset, code, modèle pré-entraîné, article) est listée ici.
-Les entrées marquées *à compléter* seront précisées au fur et à mesure.
 
 ## 1. Données
 
 - **Dataset SmartCoin (original)** — photographies prises par les membres du groupe avec
   leurs smartphones. Aucun dataset externe n'est utilisé pour l'entraînement ou le test.
-  Détails (dates, conditions, nombre d'images) : *à compléter*.
+  342 images, 9 classes, 4 fonds ; détails dans [`data/README.md`](../data/README.md).
 
 Ressources consultées uniquement comme documentation :
 
@@ -28,6 +27,8 @@ Ressources consultées uniquement comme documentation :
 - Ultralytics YOLOv8 : https://docs.ultralytics.com/ — code : https://github.com/ultralytics/ultralytics
   (licence **AGPL-3.0** ; à respecter et à mentionner)
 - Streamlit : https://docs.streamlit.io/
+- Label Studio (annotation) : https://labelstud.io/ — code : https://github.com/HumanSignal/label-studio
+- pytest : https://docs.pytest.org/
 
 ## 3. Méthodes classiques
 
@@ -60,4 +61,6 @@ Ressources consultées uniquement comme documentation :
 
 | Ressource | Usage dans le projet | Licence |
 |---|---|---|
-| *à compléter* | | |
+| Poids pré-entraînés `yolov8n.pt` et `yolov8s.pt` (COCO, Ultralytics) | Point de départ du fine-tuning YOLOv8 | AGPL-3.0 |
+| Bibliothèque Ultralytics | Entraînement et inférence YOLOv8 | AGPL-3.0 |
+| Label Studio | Annotation des boîtes englobantes (outil, non redistribué) | Apache-2.0 |

@@ -1,9 +1,9 @@
-# Remarques pour le rapport — jalons 1 à 3
+# Notes d'analyse pour le rapport
 
-Ce document rassemble les constats, choix techniques et limites à reprendre dans le rapport.
+Ce document rassemble les constats, choix techniques et limites du projet.
 **Tous les chiffres ont été mesurés** avec les scripts du dépôt (commande indiquée pour chacun).
-Sauf mention contraire, ils proviennent des images de **développement** : aucun chiffre ne
-provient du jeu de test, qui reste réservé à la comparaison finale (jalon 5).
+Les chiffres des sections 1 à 3 proviennent des images de **développement** ; les résultats
+sur le jeu de test sont reportés dans [`evaluation/README.md`](../evaluation/README.md).
 
 ---
 
@@ -16,7 +16,8 @@ provient du jeu de test, qui reste réservé à la comparaison finale (jalon 5).
 - 230 photos initiales (une pièce par photo, classées par valeur) + 112 photos prises
   ensuite selon un protocole par niveau de difficulté (1 : pièce seule → 4 : pièces qui
   se touchent ou se chevauchent).
-- Jeu de test commun figé : 30 images (10 par niveau 2, 3, 4), 220 pièces.
+- Jeu de test commun figé : 30 images (10 par niveau 2, 3, 4), 224 pièces (220 notées à la
+  prise de vue, corrigées après contrôle des annotations, voir §4.1).
 - Inspection (`python -m src.data.inspect_dataset`) : 2 doublons exacts (hash MD5) supprimés ;
   aucune métadonnée EXIF (ni modèle, ni date, ni GPS).
 
@@ -94,7 +95,7 @@ Photos de développement à une seule pièce (part des images avec exactement 1 
 
 Photos multi-pièces L2–L4 (55 images, 364 pièces) : **363 pièces détectées pour 364**,
 erreur moyenne de 0,05 pièce par image (L2 et L4 : 0 ; L3 : 0,19).
-Limite : ce sont des **comptes**, pas une évaluation par IoU (boîtes pas encore annotées).
+Limite : ce sont des **comptes** ; l'évaluation par IoU est faite sur le jeu de test (§6).
 
 ---
 
@@ -120,8 +121,8 @@ Limite : ce sont des **comptes**, pas une évaluation par IoU (boîtes pas encor
   (« 13 côtés » est une preuve forte ; « pas 13 côtés » n'exclut rien).
 - Première tentative du score de forme (maximum de gradient par angle) : **échec**, aucune
   séparation, car le contour « saute » sur les gravures et le centre détecté est décalé.
-  Le suivi par programmation dynamique a corrigé cela. (Bon exemple de démarche
-  itérative à raconter.)
+  Le suivi par programmation dynamique a corrigé cela (démarche itérative : mesurer,
+  comprendre l'échec, corriger).
 - **Rayon affiné** contre rayon de Hough : erreur de taille relative moyenne
   1,9 % contre 3,1 % (L2), 1,8 % contre 3,0 % (L4).
 
@@ -181,36 +182,100 @@ Analyse :
 
 ---
 
-## 4. Limites à mentionner honnêtement
-1. **Résultats optimistes** : les seuils ont été choisis sur ces mêmes 55 photos.
-   Seul le jeu de test (jalon 5) donnera une mesure non biaisée.
-2. **Évaluation par comptage** : une pièce de 50 prédite 20 et une de 20 prédite 50 dans la
-   même photo se compensent. L'évaluation finale utilisera l'appariement par IoU, qui
-   nécessite l'annotation des boîtes.
-3. **Pièce seule** : sans autre pièce de référence, la taille ne permet pas de distinguer
-   les pièces de même couleur (ex. une pièce dorée seule peut être 10 ou 100 millimes).
-4. **Fond orange** : la couleur du fond se reflète sur les pièces, ce qui rend la
+## 4. Données annotées et préparation pour l'IA
+
+### 4.1 Annotations par boîtes englobantes
+| Ensemble | Images | Pièces | Méthode |
+|---|---:|---:|---|
+| Photos à une pièce | 249 | 249 | Boîte issue de la détection classique, classe donnée par le dossier, contrôle visuel |
+| Photos multi-pièces d'entraînement | 63 | 417 | Pré-annotation puis correction manuelle dans Label Studio |
+| Jeu de test | 30 | 224 | Annotation **manuelle sans pré-annotation** |
+
+- Le test n'est **pas pré-annoté** : partir des prédictions de l'approche classique aurait
+  biaisé les boîtes de référence en sa faveur.
+- **Contrôle croisé** : pour chaque image, le nombre de pièces annotées par classe est comparé
+  aux comptages notés à la prise de vue. Sur le test, ce contrôle a révélé des erreurs de
+  prise de notes dans 6 images ; après vérification sur les photos, le test compte 224 pièces.
+  Les corrections se font toujours en regardant la photo, jamais d'après un modèle.
+
+### 4.2 Découpage et augmentation
+- Split entraînement / validation **85 / 15 %, stratifié par dossier** (graine 42), fait
+  **avant** l'augmentation : aucune copie d'une image de validation ne peut entrer dans
+  l'entraînement. Le script refuse toute image du test.
+- **Déséquilibre corrigé** : 249 des 312 images contiennent une seule pièce, alors que tout le
+  test est multi-pièces. L'augmentation hors-ligne duplique 6 fois chaque photo multi-pièces
+  (1 fois une photo à une pièce).
+- **Choix justifiés par le domaine** :
+  - rotation recalculée exactement (une pièce est un disque : sa boîte ne grossit pas) ; la
+    rotation intégrée à Ultralytics, qui agrandit la boîte, est désactivée ;
+  - **teinte non modifiée** : la couleur (or / argent / bimétal) distingue les valeurs ;
+  - éclairage, balance des blancs, flou et bruit : imitent les conditions réelles de prise de vue.
+- Test de non-régression : les boîtes restent alignées sur les pièces après augmentation
+  (`tests/test_augment.py`).
+
+## 5. Approche IA — YOLOv8
+
+- **Une classe par valeur** : un seul modèle détecte et classe, donc une seule source d'erreur.
+- **Transfer learning** depuis les poids COCO : indispensable avec 312 images.
+- **YOLOv8s puis YOLOv8n** : YOLOv8s (11,1 M de paramètres) a servi de référence ; YOLOv8n
+  (3,2 M) est retenu pour limiter le surapprentissage et accélérer l'inférence sur CPU.
+- Sur la validation, le mAP50 de YOLOv8s atteint 1,000 : il ne permet plus de départager les
+  modèles, c'est donc le **mAP50-95** qui sert à la comparaison des variantes.
+- **NMS indépendante de la classe** : par défaut, YOLO ne supprime les doublons qu'au sein
+  d'une même classe, et une pièce peut alors être comptée deux fois avec deux valeurs. Le
+  problème est apparu lors d'une première exécution sur le test (242 détections pour 224
+  pièces). Le choix est de principe (une pièce n'a qu'une valeur) et ne règle aucun seuil,
+  mais il est signalé par transparence.
+- Le seuil de confiance et le modèle final sont choisis **sur la validation uniquement**.
+
+## 6. Protocole de comparaison
+
+- Mêmes 30 images, même vérité terrain, même format de prédiction pour les deux approches ;
+  l'approche classique est lancée **sans modifier** ses paramètres figés.
+- Appariement **un-à-un par IoU ≥ 0,5** sans tenir compte de la classe ; la classification
+  est évaluée sur les paires appariées (`unknown` = erreur) ; erreurs de comptage et de
+  montant par image ; temps mesurés sur la même machine.
+- Code des métriques couvert par des tests unitaires (`tests/test_matching.py`,
+  `tests/test_labels.py`).
+
+## 7. Limites à mentionner
+1. **Taille du test** : 30 images, 224 pièces. Un écart de quelques points entre les
+   approches n'est pas une preuve.
+2. **Chiffres de développement de l'approche classique optimistes** : seuils choisis sur les
+   55 photos qui ont servi à les mesurer.
+3. **Évaluation par comptage** (développement) : une pièce de 50 prédite 20 et une de 20
+   prédite 50 dans la même photo se compensent ; d'où l'appariement par IoU sur le test.
+4. **Vérité terrain annotée par le groupe** : contrôlée par les comptages, mais pas par un
+   annotateur indépendant.
+5. **Pièce seule** : sans autre pièce de référence, la taille ne permet pas à l'approche
+   classique de distinguer les pièces de même couleur.
+6. **Fond orange** : la couleur du fond se reflète sur les pièces, ce qui rend la
    distinction doré/argenté difficile sans référence dans l'image.
-5. **Pièce coupée par le bord** : non détectée (hypothèse du protocole : pièces entières).
-6. **Pièces superposées** : la transformée de distance sépare les pièces qui se touchent,
-   mais une pièce largement cachée a un rayon sous-estimé.
-7. **Dépendance aux versions des pièces** : les diamètres et formes sont ceux de nos pièces ;
-   une ancienne série d'une même valeur pourrait différer.
+7. **Pièce coupée par le bord** : non détectée par l'approche classique (protocole : pièces entières).
+8. **Pièces superposées** : une pièce largement cachée a un rayon sous-estimé (approche classique).
+9. **Augmentation** : elle varie l'éclairage, l'orientation et la distance, mais n'apporte pas
+   de nouveaux arrangements de pièces ; de nouvelles photos de pièces collées seraient plus
+   efficaces pour le niveau 4.
+10. **Versions des pièces** : diamètres et formes sont ceux de nos pièces ; une ancienne série
+    d'une même valeur pourrait différer.
 
-## 5. Perspectives (approche classique)
-- Annoter les boîtes (Label Studio) pour une évaluation par IoU.
+## 8. Perspectives
 - Distinguer 1 / 2 dinars par d'autres indices (gravures, texture) plutôt que la taille.
-- Comparer avec l'approche IA (YOLOv8) sur exactement les mêmes 30 images de test.
+- Variante **YOLO + CNN** (détecteur à une classe « pièce » + classifieur sur les recadrages) :
+  non implémentée ; elle écrirait le même format de prédiction et serait comparée sans
+  changer le code d'évaluation.
+- Compléter le dataset par des photos de pièces collées ou superposées (hors test).
 
-## 6. Reproductibilité
+## 9. Reproductibilité
 ```bash
 python -m src.classical.calibrate                                   # §3.2
 python -m src.classical.pipeline --input data/raw/new/train --out results/classical/dev
 python -m src.evaluation.count_metrics --pred results/classical/dev/predictions.csv \
     --truth data/raw/new/train/contenu_train.csv                    # §2.3, §3.4, §3.5
 python -m src.classical.debug_steps --input data/raw/new/train/L4   # figure §2.2
+pytest tests -q                                                     # §4.2, §6
 ```
-Paramètres et justification de chaque seuil : `configs/classical.yaml`.
-Le tableau §3.4 (variantes) a été obtenu avec un script d'expérience temporaire (non
-versionné) qui rejoue la classification sur les mêmes détections en changeant une règle
-à la fois ; seule la version retenue est dans le code.
+Comparaison sur le test et entraînement YOLO : voir le [README principal](../README.md).
+Paramètres et justification de chaque seuil classique : `configs/classical.yaml`.
+Le tableau §3.4 (variantes) a été obtenu en rejouant la classification sur les mêmes
+détections avec une règle modifiée à la fois ; seule la version retenue est dans le code.

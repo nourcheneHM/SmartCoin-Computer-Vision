@@ -21,7 +21,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--data", default="configs/yolo_data.yaml")
     ap.add_argument("--config", default="configs/yolo_train.yaml", help="hyperparamètres")
-    ap.add_argument("--data-root", help="remplace `path:` du yaml de données")
+    ap.add_argument("--data-root", help="remplace `path:` du yaml de données (ex. Kaggle)")
     ap.add_argument("--project", default="runs/smartcoin")
     ap.add_argument("--name", default="yolov8n_aug")
     ap.add_argument("--export", default="models/yolov8n_aug_best.pt")
@@ -32,13 +32,13 @@ def main() -> None:
     cfg = yaml.safe_load(Path(a.config).read_text(encoding="utf-8"))
     base_model = cfg.pop("model", "yolov8n.pt")
 
-    data = a.data
-    if a.data_root:
-        d = yaml.safe_load(Path(a.data).read_text(encoding="utf-8"))
-        d["path"] = str(Path(a.data_root).resolve())
-        data = str(Path(a.project) / "yolo_data_override.yaml")
-        Path(data).parent.mkdir(parents=True, exist_ok=True)
-        Path(data).write_text(yaml.safe_dump(d, allow_unicode=True))
+    # Ultralytics résout un `path` relatif depuis son propre dossier de datasets :
+    # on le résout ici depuis la racine du dépôt (ou on le remplace par --data-root).
+    d = yaml.safe_load(Path(a.data).read_text(encoding="utf-8"))
+    d["path"] = str(Path(a.data_root or d["path"]).resolve())
+    data = str(Path(a.project) / "yolo_data_resolved.yaml")
+    Path(data).parent.mkdir(parents=True, exist_ok=True)
+    Path(data).write_text(yaml.safe_dump(d, allow_unicode=True))
 
     model = YOLO(base_model)
     model.train(data=data, project=a.project, name=a.name, exist_ok=True, **cfg)

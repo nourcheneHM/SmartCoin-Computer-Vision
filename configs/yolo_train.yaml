@@ -1,6 +1,6 @@
 # Hyperparamètres d'entraînement YOLOv8 (utilisés par src/ai/train.py)
 # Ne pas régler ces valeurs en regardant le jeu de test : seule la validation compte.
-model: yolov8n.pt        # CORRECTION : yolov8n (3,2 M de paramètres) au lieu de yolov8s (11,1 M)
+model: yolov8n.pt        # yolov8n (3,2 M de paramètres) plutôt que yolov8s (11,1 M) : moins de surapprentissage, inférence plus rapide
 epochs: 150
 imgsz: 1024
 batch: 16                # baisser à 8 si "CUDA out of memory"

@@ -1,4 +1,4 @@
-path: C:\Users\LASISA\Desktop\School things\lasisa's bullshit\IRM 2_2\Computer vision\SmartCoin\smartcoin\data\yolo
+path: data/yolo
 train: images/train
 val: images/val
 names:
